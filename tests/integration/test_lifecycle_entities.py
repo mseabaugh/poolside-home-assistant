@@ -113,6 +113,9 @@ async def test_setup_removes_superseded_heater_registry_entities(
     )
     registry = er.async_get(hass)
     for domain, unique_id in (
+        ("light", "heat-one"),
+        ("light", "filter-one"),
+        ("light", "light-one"),
         ("switch", "heat-one"),
         ("number", "heat-one_power_level"),
         ("number", "heat-one_temperature"),
@@ -130,6 +133,9 @@ async def test_setup_removes_superseded_heater_registry_entities(
     await _setup(hass, config_entry, fake_client, monkeypatch)
 
     assert registry.async_get_entity_id("switch", DOMAIN, "heat-one") is not None
+    assert registry.async_get_entity_id("light", DOMAIN, "heat-one") is None
+    assert registry.async_get_entity_id("light", DOMAIN, "filter-one") is None
+    assert registry.async_get_entity_id("light", DOMAIN, "light-one") is not None
     assert registry.async_get_entity_id("number", DOMAIN, "heat-one_power_level") is None
     assert registry.async_get_entity_id("number", DOMAIN, "heat-one_temperature") is None
     assert registry.async_get_entity_id("switch", DOMAIN, "blower-one") is None

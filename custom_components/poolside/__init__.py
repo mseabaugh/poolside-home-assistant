@@ -171,6 +171,16 @@ def _remove_legacy_native_control_entities(
     legacy_unique_ids: set[tuple[str, str]] = set()
     for site in coordinator.data.sites.values():
         for control in site.all_controls.values():
+            # Early releases inferred light capability from generic desired-state
+            # fields that Poolside also publishes for heaters, pumps, and water
+            # features.  Those releases could therefore leave unavailable
+            # ``light`` registry rows behind after schema-based classification
+            # replaced the inference.  Remove only a Poolside-owned row whose
+            # unique ID still resolves to a discovered, definitively non-light
+            # control.  Real lights (including temporarily unavailable ones) are
+            # deliberately preserved.
+            if not control.is_light:
+                legacy_unique_ids.add(("light", control.uuid))
             if control.is_blower and control.supports_percentage:
                 legacy_unique_ids.update(
                     {

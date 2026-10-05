@@ -13,6 +13,8 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components import poolside
 from custom_components.poolside.const import DOMAIN, VERSION
@@ -124,6 +126,46 @@ async def test_frontend_module_registration_defers_until_frontend_is_ready(
         (hass, f"/poolside/poolside-heater-gauge.js?v={VERSION}"),
         (hass, f"/poolside/poolside-status-badge.js?v={VERSION}"),
     ]
+
+
+def test_legacy_light_cleanup_removes_only_discovered_non_lights(
+    hass: HomeAssistant,
+) -> None:
+    """Stale inferred lights are removed without touching a real light."""
+    entry = MockConfigEntry(domain=DOMAIN, data={}, unique_id="legacy-light-cleanup")
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for unique_id in ("heater", "filter", "real-light", "unknown-control"):
+        registry.async_get_or_create(
+            "light",
+            DOMAIN,
+            unique_id,
+            config_entry=entry,
+        )
+
+    def control(unique_id: str, *, is_light: bool) -> SimpleNamespace:
+        return SimpleNamespace(
+            uuid=unique_id,
+            is_light=is_light,
+            is_blower=False,
+            supports_temperature_setpoint=False,
+        )
+
+    controls = {
+        "heater": control("heater", is_light=False),
+        "filter": control("filter", is_light=False),
+        "real-light": control("real-light", is_light=True),
+    }
+    coordinator: Any = SimpleNamespace(
+        data=SimpleNamespace(sites={"site": SimpleNamespace(all_controls=controls)})
+    )
+
+    poolside._remove_legacy_native_control_entities(hass, entry, coordinator)
+
+    assert registry.async_get_entity_id("light", DOMAIN, "heater") is None
+    assert registry.async_get_entity_id("light", DOMAIN, "filter") is None
+    assert registry.async_get_entity_id("light", DOMAIN, "real-light") is not None
+    assert registry.async_get_entity_id("light", DOMAIN, "unknown-control") is not None
 
 
 async def test_confirm_flow_service_resolves_only_opaque_discovered_ids(

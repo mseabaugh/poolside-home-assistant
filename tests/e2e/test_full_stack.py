@@ -61,6 +61,9 @@ async def test_real_http_websocket_read_write_and_push(
         assert await client.async_validate()
         data = await client.async_load()
         site = data.sites["site-alpha"]
+        assert site.controls["light-one"].is_light
+        assert not site.controls["filter-one"].is_light
+        assert not site.controls["heat-one"].is_light
         messages = transport.async_messages()
         assert (await anext(messages))["method"] == "Connection.activate"
 
