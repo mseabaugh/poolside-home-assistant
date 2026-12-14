@@ -39,6 +39,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker compose config --quiet
+      - name: Prepare Playwright's bind-mounted output directory
+        run: sudo install -d -o 1001 -g 1001 -m 0755 test-results # pwuser in docker/Dockerfile.e2e
       - run: ./scripts/e2e.sh
 
   installable-artifact:

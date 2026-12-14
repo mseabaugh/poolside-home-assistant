@@ -1,7 +1,7 @@
 {
   "domain": "poolside",
   "name": "Poolside",
-  "after_dependencies": ["frontend"],
+  "after_dependencies": ["frontend", "http"],
   "codeowners": ["@mseabaugh"],
   "config_flow": true,
   "documentation": "https://github.com/mseabaugh/poolside-home-assistant",
