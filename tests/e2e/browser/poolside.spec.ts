@@ -80,13 +80,14 @@ test("user adds Poolside and safely shuts down an active water-flow group", asyn
           const filterRateReady = states.some(
             ([id, state]) =>
               id.startsWith("number.") &&
+              state.attributes?.unit_of_measurement === "%" &&
               /filter.*power level/i.test(
                 `${state.attributes?.friendly_name ?? ""} ${state.attributes?.poolside_name ?? ""}`,
               ),
           );
           return modeReady && filterRateReady;
         }),
-      { timeout: 60_000, message: "Poolside entities should finish platform setup" },
+      { timeout: 60_000, message: "Poolside mode and filter percentage entities should be ready" },
     )
     .toBe(true);
 

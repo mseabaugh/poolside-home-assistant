@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from math import isfinite
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity
-from homeassistant.const import EntityCategory
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfElectricPotential,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
 
 from . import PoolsideConfigEntry
@@ -79,7 +85,27 @@ class PoolsideSensor(PoolsideEntity, SensorEntity):
         self._attr_unique_id = f"{equipment_uuid}_{state_key}"
         self._attr_name = f"{equipment.name} {state_key}"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        if state_key.casefold() == "rpm":
+        key = state_key.casefold()
+        if "temperature" in key:
+            self._attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+            self._attr_device_class = SensorDeviceClass.TEMPERATURE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif key == "orp":
+            self._attr_native_unit_of_measurement = UnitOfElectricPotential.MILLIVOLT
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif key == "ph":
+            self._attr_device_class = SensorDeviceClass.PH
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif key.endswith(("percent", "percentage")) or key in {
+            "brightness",
+            "actualbrightness",
+            "powerlevel",
+            "powerlevelrunning",
+            "powerlevelidle",
+        }:
+            self._attr_native_unit_of_measurement = PERCENTAGE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif key == "rpm":
             self._attr_native_unit_of_measurement = "rpm"
 
     @property
@@ -88,7 +114,15 @@ class PoolsideSensor(PoolsideEntity, SensorEntity):
         equipment = self.coordinator.site(self.site_uuid).equipment.get(self.equipment_uuid)
         if equipment is None:
             return None
-        return _display_value(self.state_key, equipment.states.get(self.state_key))
+        value = equipment.states.get(self.state_key)
+        if value is not None and (self.state_class or self.native_unit_of_measurement):
+            # Home Assistant requires finite numbers for measurement sensors.
+            try:
+                if isinstance(value, bool) or not isfinite(float(value)):
+                    return None
+            except TypeError, ValueError, OverflowError:
+                return None
+        return _display_value(self.state_key, value)
 
     @property
     def available(self) -> bool:

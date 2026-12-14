@@ -826,6 +826,7 @@ async def test_controller_derived_route_entities_pair_selection_and_master_switc
     await selector.async_select_option("Blend")
     assert selector.current_option == "Blend"
 
+    assert rate.native_unit_of_measurement == "%"
     assert master.name == "Pool water feature routes"
     assert not master.is_on
     assert master.available
@@ -913,3 +914,62 @@ def test_light_telemetry_filters_generic_physical_fields() -> None:
     assert not _telemetry_is_applicable("Pump", "Brightness")
     assert not _telemetry_is_applicable("Three Way Actuator", "RPM")
     assert _telemetry_is_applicable("Pump", "RPM")
+
+
+@pytest.mark.parametrize(
+    "measurement",
+    [
+        ("Temperature", "°F", "temperature"),
+        ("AmbientTemperatureF", "°F", "temperature"),
+        ("DriveTemperature", "°F", "temperature"),
+        ("ORP", "mV", None),
+        ("pH", None, "ph"),
+        ("SpeedPercent", "%", None),
+        ("OutputPercentage", "%", None),
+        ("Brightness", "%", None),
+        ("ActualBrightness", "%", None),
+        ("PowerLevel", "%", None),
+        ("PowerLevelRunning", "%", None),
+        ("PowerLevelIdle", "%", None),
+        ("RPM", "rpm", None),
+        ("Unknown", None, None),
+        ("Phase", None, None),
+    ],
+)
+def test_sensor_measurement_metadata(
+    hass: HomeAssistant,
+    user_config: dict[str, Any],
+    states_payload: dict[str, Any],
+    desired_payload: dict[str, Any],
+    measurement: tuple[str, str | None, str | None],
+) -> None:
+    """Units persist through stale, missing, and restored telemetry without writes."""
+    key, unit, device_class = measurement
+    coordinator = _coordinator(user_config, states_payload, desired_payload)
+    site = coordinator.site("site-alpha")
+    readings: dict[str, Any] = {key: 0}
+    equipment = Equipment("probe", "Probe", "Sensor", site.uuid, readings)
+    snapshot = PoolsideData({site.uuid: replace(site, equipment={equipment.uuid: equipment})})
+    coordinator.data = snapshot
+    entity = PoolsideSensor(coordinator, site.uuid, equipment.uuid, key)
+    entity.hass = hass
+    for value in (0, -1, 100, "042", None):
+        readings[key] = value
+        assert entity.native_value == value
+        assert entity.native_unit_of_measurement == unit
+        assert entity.device_class == device_class
+    for value in ("unknown", True, "NaN"):
+        readings[key] = value
+        expected = None if unit or device_class else value
+        assert entity.native_value == expected
+        assert entity.state == expected
+    coordinator.last_update_success = False
+    assert not bool(entity.available)
+    coordinator.data = PoolsideData({site.uuid: replace(site, equipment={})})
+    assert entity.native_value is None
+    assert entity.native_unit_of_measurement == unit
+    coordinator.data = snapshot
+    coordinator.last_update_success = True
+    readings[key] = 42
+    assert entity.available
+    assert entity.native_unit_of_measurement == unit

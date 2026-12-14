@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from homeassistant.components.number import NumberEntity, NumberMode
+from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
 
 from . import PoolsideConfigEntry
@@ -71,6 +72,7 @@ def _entities(
 class PoolsideControlNumber(PoolsideEntity, NumberEntity):
     """A high-level Control power/intensity percentage."""
 
+    _attr_native_unit_of_measurement = PERCENTAGE
     _attr_native_min_value = 0
     _attr_native_max_value = _MAX_POWER_LEVEL
     _attr_native_step = 1
