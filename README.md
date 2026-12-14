@@ -57,6 +57,20 @@ Home Assistant intentionally does not let an integration silently rewrite a user
 storage dashboard. The integration therefore does not overwrite an existing Overview view;
 copying the supplied template is the safe one-time dashboard step.
 
+### Pool and spa heat estimates
+
+Add **Custom: Poolside Heat Estimate** twice, once for **Pool** and once for **Spa**,
+or copy the two cards from [`docs/native-dashboard.yaml`](docs/native-dashboard.yaml).
+Choose each body's heater thermostat, water sensor, and outdoor air sensor. If the bodies share
+a water probe, also choose the other body's thermostat and the **Poolside Dashboard body**
+selector. An optional actual heater power sensor lets the card use confirmed heating time.
+
+The cards use Home Assistant Recorder history to fit separate estimates for each body. They
+show the heater's current setpoint, projected heater run time and a chart for different starting
+conditions. Estimates assume steady outdoor air and continuous heating; limited history may
+support only an average rate. With a shared probe, the inactive body's card labels its last
+observed reading (up to 24 hours old). The cards don't control the heater.
+
 ### Optional body selector card
 
 The integration serves its bundled Lovelace card locally at

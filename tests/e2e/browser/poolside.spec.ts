@@ -168,6 +168,106 @@ test("user adds Poolside and safely shuts down an active water-flow group", asyn
   });
   await expect(dashboard.getByText("Water and chemistry — 24 hours", { exact: true })).toBeVisible();
 
+  const estimateModel = await page.evaluate(async () => {
+    const path = "/poolside/poolside-heating-model.js";
+    const model = await import(path);
+    const hour = 3_600_000;
+    const climate = (hours: number, state: string, temperature: number) => ({
+      time: hours * hour, state, attributes: { temperature, temperature_unit: "°F" },
+    });
+    const sensor = (hours: number, state: string) => ({ time: hours * hour, state });
+    const body = (hours: number, flow: string) => ({
+      time: hours * hour, state: flow, attributes: { confirmed_water_flow: flow },
+    });
+    const pool = {
+      body: "pool", heater_entity: "climate.pool", other_heater_entity: "climate.spa",
+      water_entity: "sensor.water", ambient_entity: "sensor.air", heater_power_entity: "sensor.power",
+      body_entity: "select.body",
+    };
+    const spa = { ...pool, body: "spa", heater_entity: "climate.spa", other_heater_entity: "climate.pool" };
+    const units = { heater: "°F", water: "°F", ambient: "°C" };
+    const history = {
+      "climate.pool": [
+        climate(0, "heat", 90), climate(2, "off", 90), climate(4, "heat", 90),
+        climate(6, "off", 90), climate(8, "unavailable", 90), climate(9, "off", 90),
+      ],
+      "climate.spa": [climate(0, "off", 102), climate(7, "heat", 102), climate(11, "off", 102)],
+      "sensor.power": [sensor(0, "ON"), sensor(2, "OFF"), sensor(4, "ON"), sensor(6, "OFF"), sensor(7, "ON")],
+      "sensor.water": [
+        sensor(0, "70"), sensor(1, "72"), sensor(2, "74"), sensor(3, "102"),
+        sensor(4, "70"), sensor(5, "71"), sensor(6, "72"), sensor(7, "78"),
+        sensor(8, "unknown"), sensor(9, "92"), sensor(10, "97"), sensor(11, "102"),
+      ],
+      "sensor.air": [sensor(0, "20"), sensor(3, "10"), sensor(6, "10"), sensor(9, "10")],
+      "select.body": [body(0, "Pool"), body(6.5, "Spa"), body(11, "Pool")],
+    };
+    const poolRuns = model.heatingSessions(history, pool, units, 0, 12 * hour);
+    const spaRuns = model.heatingSessions(history, spa, units, 0, 12 * hour);
+    const poolFit = model.fitHeatingModel(poolRuns);
+    const spaFit = model.fitHeatingModel(spaRuns);
+    const cold = model.heatingHours(poolFit, 60, 90, 50);
+    const warm = model.heatingHours(poolFit, 60, 90, 70);
+    const currentStates = {
+      "sensor.water": { state: "102", last_updated: new Date(11 * hour).toISOString() },
+      "sensor.air": { state: "10", last_updated: new Date(11 * hour).toISOString() },
+      "select.body": body(11, "Pool"), // The selector can lag a shared heater transition.
+      "climate.pool": climate(9, "off", 90), "climate.spa": climate(7, "heat", 102),
+      "sensor.power": sensor(7, "ON"),
+    };
+    const poolReading = model.currentTemperatures(currentStates, history, pool, units, 11.25 * hour);
+    const spaReading = model.currentTemperatures(currentStates, history, spa, units, 11.25 * hour);
+    const stale = model.currentTemperatures(currentStates, history, pool, units, 38 * hour);
+    return {
+      poolRunCount: poolRuns.length, spaRunCount: spaRuns.length, poolRise: poolRuns.map((r: any) => r.rise),
+      spaRise: spaRuns.map((r: any) => r.rise), colderTakesLonger: cold > warm,
+      spaUsesObservedAverage: spaFit.loss === 0, lossPreventsTarget: model.heatingHours(poolFit, 60, 90, -30) === Infinity,
+      poolHistoricalWater: poolReading.water, spaCurrentWater: spaReading.water, ambient: poolReading.ambient,
+      historical: poolReading.historical && !spaReading.historical,
+      staleWater: stale.water, staleAir: stale.ambient, noHeatHistory: model.fitHeatingModel([]),
+    };
+  });
+  expect(estimateModel).toEqual({
+    poolRunCount: 2, spaRunCount: 1, poolRise: [4, 2], spaRise: [10], colderTakesLonger: true,
+    spaUsesObservedAverage: true, lossPreventsTarget: true, poolHistoricalWater: 72,
+    spaCurrentWater: 102, ambient: 50, historical: true, staleWater: null, staleAir: null,
+    noHeatHistory: null,
+  });
+
+  await page.locator("home-assistant").evaluate((app: any) => {
+    const id = (domain: string, name: string) => {
+      const result = Object.entries(app.hass.states).find(
+        ([id, state]: [string, any]) =>
+          id.startsWith(`${domain}.`) && state.attributes?.friendly_name?.includes(name),
+      )?.[0];
+      if (!result) throw new Error(`Synthetic ${name} entity was not created`);
+      return result;
+    };
+    const poolHeater = id("climate", "Pool Test Heater");
+    const spaHeater = id("climate", "Pool Heat");
+    for (const body of ["pool", "spa"]) {
+      const card = document.createElement("poolside-heat-estimate") as any;
+      card.setConfig({
+        body,
+        heater_entity: body === "pool" ? poolHeater : spaHeater,
+        other_heater_entity: body === "pool" ? spaHeater : poolHeater,
+        water_entity: id("sensor", "Test Estimate Water"),
+        ambient_entity: id("sensor", "Test Estimate Ambient"),
+        ...(body === "spa" ? { body_entity: id("select", "Dashboard body") } : {}),
+      });
+      card.hass = app.hass;
+      document.body.append(card);
+    }
+  });
+  const poolEstimate = page.locator("poolside-heat-estimate").filter({ hasText: "Pool Heat Estimate" });
+  const spaEstimate = page.locator("poolside-heat-estimate").filter({ hasText: "Spa Heat Estimate" });
+  await expect(poolEstimate.locator(".water")).toHaveText("72.0 °F");
+  await expect(poolEstimate.locator(".target")).toHaveText("90.0 °F");
+  await expect(poolEstimate.locator(".samples")).toHaveText("0 recorded pool heating runs");
+  await expect(poolEstimate.locator(".status")).toContainText("Not enough recorded warming");
+  await expect(spaEstimate.locator(".water")).toHaveText("—");
+  await expect(spaEstimate.locator(".target")).toHaveText("82.0 °F");
+  await expect(spaEstimate.locator(".samples")).toHaveText("0 recorded spa heating runs");
+
   const filterPercentage = dashboard
     .locator(".feature")
     .filter({ hasText: "Filter" })

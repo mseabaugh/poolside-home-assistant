@@ -28,11 +28,19 @@ class FakePoolsideService:
         self.config = _fixture("user_config.json")
         self.states = _fixture("states.json")
         self.desired = _fixture("desired.json")
-        self.config["Sites"][0]["EquipmentItems"].append(
-            {"UUID": "pressure-one", "Name": "Filter Pressure", "Type": "Pressure Sensor"}
+        self.config["Sites"][0]["EquipmentItems"].extend(
+            [
+                {"UUID": "pressure-one", "Name": "Filter Pressure", "Type": "Pressure Sensor"},
+                {"UUID": "estimate-water", "Name": "Test Estimate Water", "Type": "Thermistor"},
+                {"UUID": "estimate-air", "Name": "Test Estimate Ambient", "Type": "Thermistor"},
+            ]
         )
-        self.states["states"].append(
-            {"entityUuid": "pressure-one", "item": "PressurePSI", "state": "12.5"}
+        self.states["states"].extend(
+            [
+                {"entityUuid": "pressure-one", "item": "PressurePSI", "state": "12.5"},
+                {"entityUuid": "estimate-water", "item": "Temperature", "state": "72"},
+                {"entityUuid": "estimate-air", "item": "Temperature", "state": "55"},
+            ]
         )
         self._add_body_topology()
         self.requests: list[dict[str, Any]] = []
@@ -73,6 +81,17 @@ class FakePoolsideService:
         spa_desired = deepcopy(pool_desired)
         spa_desired.update({"ControlUUID": "spa-filter", "Status": "OFF"})
         self.desired["DesiredStates"].append(spa_desired)
+        site["Controls"].append(
+            {
+                "UUID": "pool-preheat",
+                "Name": "Pool Test Heater",
+                "Type": "HeatingControl",
+                "BodyOfWater": "synthetic-pool",
+            }
+        )
+        self.desired["DesiredStates"].append(
+            {"ControlUUID": "pool-preheat", "Status": "OFF", "SetPoint": 90}
+        )
         next(
             state for state in self.desired["DesiredStates"] if state["ControlUUID"] == "heat-one"
         )["Status"] = "OFF"

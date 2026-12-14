@@ -102,6 +102,28 @@ views:
               columns: full
 
       - type: grid
+        title: Heating estimates
+        cards:
+          - type: custom:poolside-heat-estimate
+            body: pool
+            heater_entity: climate.poolside_pool_heater
+            other_heater_entity: climate.poolside_spa_heater
+            water_entity: sensor.poolside_water_thermistor
+            ambient_entity: sensor.poolside_air_temperature
+            # Optional actual heater telemetry; use the exact entity from your installation.
+            # heater_power_entity: sensor.poolside_heater_actual_power_state
+            # Omit body_entity if this card has its own dedicated water temperature sensor.
+            body_entity: select.poolside_active_body
+          - type: custom:poolside-heat-estimate
+            body: spa
+            heater_entity: climate.poolside_spa_heater
+            other_heater_entity: climate.poolside_pool_heater
+            water_entity: sensor.poolside_water_thermistor
+            ambient_entity: sensor.poolside_air_temperature
+            # heater_power_entity: sensor.poolside_heater_actual_power_state
+            body_entity: select.poolside_active_body
+
+      - type: grid
         title: Schedules
         cards:
           - type: calendar
