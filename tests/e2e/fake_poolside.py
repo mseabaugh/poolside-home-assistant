@@ -28,6 +28,12 @@ class FakePoolsideService:
         self.config = _fixture("user_config.json")
         self.states = _fixture("states.json")
         self.desired = _fixture("desired.json")
+        self.config["Sites"][0]["EquipmentItems"].append(
+            {"UUID": "pressure-one", "Name": "Filter Pressure", "Type": "Pressure Sensor"}
+        )
+        self.states["states"].append(
+            {"entityUuid": "pressure-one", "item": "PressurePSI", "state": "12.5"}
+        )
         self._add_body_topology()
         self.requests: list[dict[str, Any]] = []
         self.websockets: set[web.WebSocketResponse] = set()

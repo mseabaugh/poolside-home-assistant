@@ -11,6 +11,7 @@ from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
     UnitOfElectricPotential,
+    UnitOfPressure,
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant
@@ -89,6 +90,11 @@ class PoolsideSensor(PoolsideEntity, SensorEntity):
         if "temperature" in key:
             self._attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
             self._attr_device_class = SensorDeviceClass.TEMPERATURE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif key == "pressurepsi":
+            self._attr_native_unit_of_measurement = UnitOfPressure.PSI
+            self._attr_suggested_unit_of_measurement = UnitOfPressure.PSI
+            self._attr_device_class = SensorDeviceClass.PRESSURE
             self._attr_state_class = SensorStateClass.MEASUREMENT
         elif key == "orp":
             self._attr_native_unit_of_measurement = UnitOfElectricPotential.MILLIVOLT

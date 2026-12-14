@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util.unit_system import METRIC_SYSTEM
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.poolside import async_unload_entry
@@ -92,6 +93,38 @@ async def test_setup_discovers_all_supported_safe_surfaces_and_unloads(
     assert diagnostics["sites"][0]["name"] == REDACTED
     assert "site-alpha" not in str(diagnostics)
 
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_existing_pressure_sensor_gains_psi_unit(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_client: Any,
+    fake_transport: FakeTransport,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An existing unitless pressure sensor keeps its ID and displays PSI on metric systems."""
+    hass.config.units = METRIC_SYSTEM
+    fake_transport.responses["Site.getStates"]["states"].append(
+        {"entityUuid": "pump-one", "item": "PressurePSI", "state": "12.5"}
+    )
+    entry = er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        "pump-one_PressurePSI",
+        suggested_object_id="pool_filter_pressure",
+        config_entry=config_entry,
+    )
+    assert entry.unit_of_measurement is None
+
+    await _setup(hass, config_entry, fake_client, monkeypatch)
+
+    state = hass.states.get(entry.entity_id)
+    assert state is not None
+    assert state.state == "12.5"
+    assert state.attributes["unit_of_measurement"] == "psi"
+    assert state.attributes["device_class"] == "pressure"
+    assert state.attributes["state_class"] == "measurement"
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 

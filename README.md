@@ -15,6 +15,7 @@ Poolside cloud. No direct controller LAN protocol has been verified.
 - Dynamic discovery of sites, Controls, Combined Controls, Themes, schedules, and equipment.
 - Cloud-push updates with periodic reconciliation.
 - Read-only equipment telemetry and schedule calendar entities.
+- Poolside `PressurePSI` readings appear as Home Assistant pressure sensors that default to psi.
 - Safe light, binary Control, percentage Control, heater setpoint, and Theme activation operations.
 - Controller-derived water-feature route groups. A route group is enabled only when the
   controller reports its shared Control group, body, flow procedure, pump, and valve endpoint.

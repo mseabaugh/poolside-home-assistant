@@ -85,9 +85,17 @@ test("user adds Poolside and safely shuts down an active water-flow group", asyn
                 `${state.attributes?.friendly_name ?? ""} ${state.attributes?.poolside_name ?? ""}`,
               ),
           );
-          return modeReady && filterRateReady;
+          const pressureReady = states.some(
+            ([id, state]) =>
+              id.startsWith("sensor.") &&
+              state.attributes?.friendly_name?.includes("Filter Pressure") &&
+              state.attributes?.device_class === "pressure" &&
+              state.attributes?.unit_of_measurement === "psi" &&
+              state.state === "12.5",
+          );
+          return modeReady && filterRateReady && pressureReady;
         }),
-      { timeout: 60_000, message: "Poolside mode and filter percentage entities should be ready" },
+      { timeout: 60_000, message: "Poolside mode, filter percentage, and PSI sensor should be ready" },
     )
     .toBe(true);
 
